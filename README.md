@@ -10,21 +10,21 @@
 
 - Documentation: [https://xcy960815.github.io/web-mask-layer/](https://xcy960815.github.io/web-mask-layer/)
 - Online Demo: [https://xcy960815.github.io/web-mask-layer/guide/demo](https://xcy960815.github.io/web-mask-layer/guide/demo)
+- 中文说明：[README.zh-CN.md](./README.zh-CN.md)
 
-`web-mask-layer` is a lightweight browser-side mask/layer library with a plain JavaScript API. It shows a loading overlay on the entire page or on a specific target element.
+`web-mask-layer` puts a loading mask over the page, or over one element.
 
-It is a pure vanilla-DOM library with zero framework dependency.
+It is a plain JavaScript library with zero runtime dependencies. One singleton owns the mask. Calling `createLoading()` again while that mask is open updates the text in place.
 
 ## Features
 
-- Singleton pattern for efficient memory usage
-- Target any DOM element or the entire page body
-- Configurable text, background, color, opacity, and custom CSS class
-- Smooth enter/leave CSS animations
-- SSR-safe: no-ops when `window` or `document` is unavailable
+- One shared instance for the whole page
+- Target `document.body` or any element, by selector or node
+- Text, background, text color, opacity, and an extra CSS class
+- Enter and leave animations
+- z-index sits above the rest of the page
+- SSR-safe: calls return immediately when `window` or `document` is missing
 - TypeScript definitions included
-- Automatic z-index calculation to always appear on top
-- Supports updating text in-place without recreating the mask
 
 ## Installation
 
@@ -38,19 +38,15 @@ pnpm add web-mask-layer
 
 ## Quick Start
 
-Import the library:
-
 ```ts
 import { WebMaskLayer } from 'web-mask-layer'
+import 'web-mask-layer/style.css'
 
 const maskLayer = WebMaskLayer.getInstance()
 
 maskLayer.createLoading({
   text: 'Loading data',
-  background: '#000',
   target: '.my-container',
-  color: '#fff',
-  opacity: '0.5',
 })
 
 setTimeout(() => {
@@ -58,32 +54,20 @@ setTimeout(() => {
 }, 2000)
 ```
 
-Or import the stylesheet separately:
+The stylesheet is a separate file. Import `web-mask-layer/style.css`, or the mask has no layout and no animation.
 
-```ts
-import 'web-mask-layer/style.css'
-```
-
-## Using It Outside Vue Apps
-
-`web-mask-layer` is pure vanilla DOM. It works in any browser-based project with zero framework dependency:
-
-```ts
-import { WebMaskLayer } from 'web-mask-layer'
-
-document.querySelector('#load-btn')?.addEventListener('click', () => {
-  WebMaskLayer.getInstance().createLoading({
-    text: 'Loading...',
-  })
-})
-```
+`createLoading('Loading data')` sets the text. It is the same as `createLoading({ text: 'Loading data' })`.
 
 ## CDN / UMD Example
 
 ```html
+<link
+  rel="stylesheet"
+  href="https://unpkg.com/web-mask-layer/dist/web-mask-layer.css"
+/>
 <script src="https://unpkg.com/web-mask-layer/dist/web-mask-layer.umd.min.js"></script>
 <script>
-  const maskLayer = window.WebMaskLayer.WebMaskLayer.getInstance()
+  const maskLayer = WebMaskLayer.WebMaskLayer.getInstance()
 
   maskLayer.createLoading({
     text: 'Hello from UMD',
@@ -95,35 +79,45 @@ document.querySelector('#load-btn')?.addEventListener('click', () => {
 </script>
 ```
 
+The UMD build assigns the package to `WebMaskLayer`. The class is a named export, so the constructor is `WebMaskLayer.WebMaskLayer`.
+
 ## API
 
 ### `WebMaskLayer.getInstance()`
 
-Returns the singleton mask layer manager.
+Returns the singleton mask manager.
 
 ### `createLoading(options)`
 
-Creates a mask layer instance.
+Opens the mask, or updates its text when one is already open.
 
 ```ts
 import type { MaskLayerOption } from 'web-mask-layer'
 ```
 
-| Option        | Type                    | Default         | Description                                                      |
-| ------------- | ----------------------- | --------------- | ---------------------------------------------------------------- |
-| `text`        | `string`                | `"数据加载中"`  | Text displayed on the mask                                       |
-| `target`      | `string \| HTMLElement` | `document.body` | Target element to mount the mask on. CSS selector or HTMLElement |
-| `background`  | `string`                | `"#000"`        | Mask background color                                            |
-| `color`       | `string`                | `"#fff"`        | Text color                                                       |
-| `opacity`     | `string`                | `"0.5"`         | Mask opacity (0 to 1)                                            |
-| `customClass` | `string`                | `""`            | Additional custom CSS class name for the mask root element       |
+| Option        | Type                    | Default         | Description                    |
+| ------------- | ----------------------- | --------------- | ------------------------------ |
+| `text`        | `string`                | `"数据加载中"`  | Text on the mask               |
+| `target`      | `string \| HTMLElement` | `document.body` | Element that receives the mask |
+| `background`  | `string`                | `"#000"`        | Mask background                |
+| `color`       | `string`                | `"#fff"`        | Text color                     |
+| `opacity`     | `string`                | `"0.5"`         | Mask opacity, from 0 to 1      |
+| `customClass` | `string`                | `""`            | Extra class on the mask root   |
+
+A string argument is shorthand for `text`.
+
+### `closeLoading()`
+
+Plays the leave animation and removes the mask after 100ms. Calling it when no mask is open does nothing.
 
 ## Notes
 
-- This package is intended for browser usage.
-- It cannot function in a pure Node.js runtime because it depends on `window`, `document`, and DOM APIs.
-- In SSR applications, import is usually fine, but `createLoading()` and `closeLoading()` should only be called on the client side.
-- `createLoading()` supports a shorthand: pass a string directly as the text value.
+- The mask is `position: absolute` and covers its target. While it is open, the target's inline `position` becomes `relative`. That inline value is restored on close.
+- `z-index` is one higher than any other element on the page.
+- Background, color, and opacity are applied when the mask is created. A later `createLoading()` while it is open changes the text.
+- Calling `createLoading()` during the leave animation creates a new mask.
+- A selector that matches nothing keeps the previous target. The first target is `document.body`.
+- On the server, `createLoading()` and `closeLoading()` return without touching the DOM.
 
 ## Build Artifacts
 
@@ -133,6 +127,7 @@ The published package currently includes:
 - `dist/web-mask-layer.umd.js`: UMD build for script-tag or legacy integration
 - `dist/web-mask-layer.umd.min.js`: minified UMD build
 - `dist/web-mask-layer.css`: stylesheet
+- `types/web-mask-layer.d.ts`: TypeScript declarations
 
 Source maps and CommonJS output are intentionally not published.
 
@@ -156,4 +151,4 @@ pnpm run build
 
 ## License
 
-[MIT](./LICENSE)
+MIT
